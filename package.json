@@ -1,6 +1,6 @@
 {
-  "name": "@local/agent-activity",
-  "version": "0.1.0",
+  "name": "@staryjie/dsh-do-what",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "实时展示 DSH Agent 当前正在做什么：写文件、执行命令、调用插件/SKILL、完成步骤、修复 Bug。",
