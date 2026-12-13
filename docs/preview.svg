@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <rect width="640" height="360" rx="16" fill="#f3f5f9"/>
+  <rect x="24" y="20" width="300" height="10" rx="5" fill="#d6dde7"/>
+  <rect x="24" y="40" width="220" height="8" rx="4" fill="#e0e5ed"/>
+  <!-- 活动面板 -->
+  <rect x="300" y="30" width="316" height="250" rx="12" fill="#ffffff" stroke="#c7d0dc" stroke-width="1.5"/>
+  <text x="316" y="55" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#1b2430">Agent 实时活动</text>
+  <text x="470" y="55" font-family="system-ui, sans-serif" font-size="10" fill="#8b95a5">第 3 轮 · 文件 2 · 命令 1 · SKILL 1</text>
+  <line x1="300" y1="66" x2="616" y2="66" stroke="#e6eaf0" stroke-width="1"/>
+  <g font-family="system-ui, sans-serif" font-size="11" fill="#1b2430">
+    <text x="316" y="88">📄</text><text x="340" y="88">写入文件 src/app.ts</text><circle cx="600" cy="84" r="3.5" fill="#2fa36b"/>
+    <text x="316" y="118">⌨</text><text x="340" y="118">执行命令 pnpm build</text><circle cx="600" cy="114" r="3.5" fill="#2fa36b"/>
+    <text x="316" y="148">✦</text><text x="340" y="148">调用 SKILL dsh-doc</text><circle cx="600" cy="144" r="3.5" fill="#2fa36b"/>
+    <text x="316" y="178">⚙</text><text x="340" y="178">调用工具 browser_nav</text><circle cx="600" cy="174" r="3.5" fill="#247bbf"/>
+    <text x="316" y="208">☑</text><text x="340" y="208">更新任务清单（2/4 已完成）</text><circle cx="600" cy="204" r="3.5" fill="#2fa36b"/>
+  </g>
+  <!-- composer -->
+  <rect x="24" y="296" width="592" height="48" rx="14" fill="#ffffff" stroke="#b7c3d2" stroke-width="1.5"/>
+  <text x="44" y="325" font-family="system-ui, sans-serif" font-size="12" fill="#b0bac8">给 Agent 发送消息…</text>
+  <!-- pill -->
+  <rect x="500" y="306" width="100" height="28" rx="14" fill="#e08b2c18" stroke="#e08b2c55" stroke-width="1"/>
+  <circle cx="516" cy="320" r="4" fill="#e08b2c"/>
+  <text x="527" y="324" font-family="system-ui, sans-serif" font-size="11" fill="#e08b2c">执行命令…</text>
+</svg>
