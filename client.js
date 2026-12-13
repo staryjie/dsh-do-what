@@ -9,13 +9,13 @@
  * 一个 tab 类型负责标题/入口卡，一个 keyed slot 负责面板体，二者用同一个 id 关联。
  */
 window.__ModuleLoader__.load({
-  id: '@local/agent-activity',
+  id: '@staryjie/dsh-do-what',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { useMemo } = React
 
-    const TAB_ID = '@local/agent-activity'
+    const TAB_ID = '@staryjie/dsh-do-what'
     const TAB_KIND = 'agent-activity'
     const SIDEBAR_TAB_SLOT = 'sidebar.right.pane.tab'
 
