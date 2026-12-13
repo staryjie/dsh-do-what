@@ -3,6 +3,11 @@
 acl-recovery/
 _*.txt
 _*.cjs
+.npmcache/
+.verify/
+.verify2/
+_probe/
+_probe2/
 
 # 依赖与构建产物
 node_modules/

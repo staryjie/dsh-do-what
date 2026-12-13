@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Agent 实时活动",
+    "description": "在输入框下方实时显示 Agent 正在做什么：写文件、执行命令、调用插件/SKILL、完成步骤、修复 Bug。点击可查看完整活动时间线。",
+    "detail": "docs/DETAIL.md"
+  }
+}
