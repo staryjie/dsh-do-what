@@ -17,24 +17,66 @@ const PROJECTION_KEY = 'agentActivity'
 const STATE_VERSION = 1
 
 /** 单个工具调用的活动记录上限：既保留完整时间线，又防止 state 无限膨胀。 */
-const MAX_ACTIVITIES = 500
-/** 单条参数摘要的字符上限。 */
+const MAX_ACTIVITIES = 300
+/** 单条参数摘要的字符上限（时间线行内预览，保持 pill 紧凑）。 */
 const ARG_PREVIEW = 160
+/** 详情面板里参数/结果全文的上限（仍设上限，防止快照塞进超长输出）。 */
+const ARG_FULL = 2000
+const RESULT_FULL = 2000
+
+function parseArgs(rawArgs) {
+  if (rawArgs && typeof rawArgs === 'object') return rawArgs
+  if (typeof rawArgs === 'string' && rawArgs !== '') {
+    try {
+      const parsed = JSON.parse(rawArgs)
+      if (parsed && typeof parsed === 'object') return parsed
+    } catch {
+      // 参数不是合法 JSON（流式场景可能截断），降级为空对象，仍显示工具名。
+    }
+  }
+  return {}
+}
+
+/** 详情面板里展示的正文统一截断，避免 state 随长输出无限膨胀。 */
+function truncate(s, limit) {
+  const str = typeof s === 'string' ? s : (s != null ? JSON.stringify(s) : '')
+  return str.length > limit ? str.slice(0, limit) + '…（已截断）' : str
+}
+
+/** 从工具结果消息里抽可读文本。 */
+function resultText(message) {
+  const content = message && Array.isArray(message.content) ? message.content : []
+  let text = ''
+  for (const b of content) {
+    if (!b) continue
+    const piece = typeof b === 'string' ? b : (typeof b.text === 'string' ? b.text : '')
+    if (piece) text += piece + '\n'
+  }
+  return truncate(text.trim(), RESULT_FULL)
+}
+
+/** 详情面板置顶的关键字段：路径、命令、SKILL 名等。 */
+const META_KEYS = [
+  'file_path', 'filePath', 'path', 'filename', 'target_file',
+  'command', 'cmd', 'script', 'pattern', 'query', 'url', 'uri',
+  'skill', 'skill_name', 'description', 'task', 'prompt', 'new_string', 'content',
+]
+function metaFromArgs(args) {
+  const out = []
+  for (const k of META_KEYS) {
+    if (typeof args[k] === 'string' && args[k] !== '') {
+      out.push({ k, v: truncate(args[k], ARG_FULL) })
+    }
+  }
+  return out.slice(0, 8)
+}
 
 /**
  * 把 tool/call 的 name + arguments 翻译成人类可读的一句话。
  * 覆盖文件写入/编辑、命令执行、插件/SKILL 调用、子代理、任务列表等类别。
  */
 function describeTool(name, rawArgs) {
-  let args = {}
-  if (typeof rawArgs === 'string' && rawArgs !== '') {
-    try {
-      const parsed = JSON.parse(rawArgs)
-      if (parsed && typeof parsed === 'object') args = parsed
-    } catch {
-      // 参数不是合法 JSON（流式场景可能截断），降级为空对象，仍显示工具名。
-    }
-  }
+  const args = parseArgs(rawArgs)
 
   const preview = (v) => {
     if (v === undefined || v === null) return ''
@@ -194,6 +236,7 @@ const agentActivityDefinition = {
 
       case 'tool/call': {
         const desc = describeTool(event.data.name, event.data.arguments)
+        const args = parseArgs(event.data.arguments)
         const activity = {
           seq: event.seq,
           time: event.time,
@@ -206,6 +249,10 @@ const agentActivityDefinition = {
           step: event.data.step,
           callId: event.data.callId,
           status: 'running',
+          args: truncate(event.data.arguments, ARG_FULL),
+          meta: metaFromArgs(args),
+          result: '',
+          error: '',
         }
         const withActivity = pushActivity(state, activity)
         return {
@@ -228,7 +275,14 @@ const agentActivityDefinition = {
         if (seq !== undefined) delete pending[callId]
         let next = { ...state, pending }
         if (seq !== undefined) {
-          next = patchActivity(next, seq, { status: failed ? 'error' : 'done' })
+          next = patchActivity(next, seq, {
+            status: failed ? 'error' : 'done',
+            result: resultText(event.data.message),
+            error: failed ? truncate(
+              (event.data.error && (event.data.error.reason || event.data.error.message || event.data.error.name)) || event.data.error,
+              ARG_FULL,
+            ) : '',
+          })
         }
         // 仍有在途工具则保持 tool 状态，否则回到思考态。
         const stillRunning = Object.keys(pending).length > 0

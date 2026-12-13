@@ -23,7 +23,14 @@ SessionEvent 流
 ┌─────────────────────────────┐
 │ Client: composer dock pill   │  client.js
 │  - 一行实时摘要              │
-│  - 点击展开活动时间线         │
+│  - 点击切到右侧栏活动时间线    │
+└─────────────────────────────┘
+     │  sidebar.right.pane.tab（复用 ActivityRows）
+     ▼
+┌─────────────────────────────┐
+│ Client: 右侧栏「Agent 实时活动」│  client.js
+│  - 类型过滤芯片 + 隐藏闲聊      │
+│  - 每条可点击展开完整详情       │
 └─────────────────────────────┘
 ```
 
@@ -56,7 +63,9 @@ DSH 的投影是由框架在**每个已提交事件**上驱动的一次纯函数
 - 任务进度：`todo_write`
 - 其他插件工具：`mnemon_*` / `browser_*` / `web_search` 等，兜底显示工具名。
 
-时间线有界（`MAX_ACTIVITIES = 500`），防止长时间会话 state 无限膨胀。
+时间线有界（`MAX_ACTIVITIES = 300`），防止长时间会话 state 无限膨胀；正文统一截断到 2000 字并标注「已截断」，兼顾可追溯性与快照体积。
+
+每条工具活动在 `tool/call` 时除简短摘要外，还保存结构化 `meta`（文件路径 / 命令 / SKILL 名等关键字段）与截断到 2000 字的完整 `args`；`tool/result` 时回填 `result`（成功输出）或 `error`（失败原因）。客户端点击活动行即可展开这些字段，查看「具体执行了什么命令、读了写了哪个文件、改了什么内容」的详情。
 
 ### Schema
 
@@ -65,14 +74,15 @@ DSH 的投影是由框架在**每个已提交事件**上驱动的一次纯函数
 ## 客户端
 
 - 通过 `${dsh.client.inject}` 声明注入到会话 UI，模块用 `window.__ModuleLoader__.load` 注册。
-- `inject: ['slots']`，在 `conversation.composer.dock` 注册一个条目。
+- `inject: ['slots', 'sidebarRight', 'sidebarRightTabs']`：在 `conversation.composer.dock` 注册 pill 入口，并注册右侧栏 tab 类型 + keyed pane。
 - dock 是会话级 list 插槽，宿主把 `useProjection` 等 standardProps 注入组件；组件调用 `useProjection('agentActivity')` 读投影值。
+- 右侧栏复用同一份 `ActivityRows`，提供按类别过滤的芯片（全部 / 文件 / 命令 / SKILL / 子代理 / 插件 / 进度）与「隐藏对话消息」开关（默认开，压掉刷屏的助手消息）；活动行可点击展开详情。
 - UI 用 React.createElement 手写（无 JSX 构建步骤），样式内联并优先读 DSH 的 CSS 变量以适配主题。
 
 ## 待办 / 已知限制
 
 - 工具名映射覆盖常见内置工具；新增或第三方工具的中文名会走兜底分支（显示原始 name），可按需扩充 `describeTool`。
-- 客户端面板目前是轻量自绘 fixed 面板，未复用 DSH 的 dialog/Tooltip 组件；后续可换成官方组件以获得更一致的主题与焦点管理。
+- 详情正文截断到 2000 字；超长输出（如整文件 diff）无法一次看全，后续可考虑按需向宿主取全文。
 
 ## 开发
 

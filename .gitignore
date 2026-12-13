@@ -4,6 +4,7 @@ acl-recovery/
 _*.txt
 _*.cjs
 .npmcache/
+.npm-cache/
 .verify/
 .verify2/
 _probe/

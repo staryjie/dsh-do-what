@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useMemo } = React
+    const { useMemo, useState } = React
 
     const TAB_ID = '@staryjie/dsh-do-what'
     const TAB_KIND = 'agent-activity'
@@ -64,34 +64,164 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /** 活动时间线行列表；右侧栏面板体复用它，避免与 pill 逻辑耦合。 */
+    /** 过滤芯片：按活动类别降噪；默认隐藏刷屏的助手闲聊消息。 */
+    const FILTER_CHIPS = [
+      { id: 'all', label: '全部' },
+      { id: 'file', label: '文件' },
+      { id: 'command', label: '命令' },
+      { id: 'skill', label: 'SKILL' },
+      { id: 'subagent', label: '子代理' },
+      { id: 'plugin', label: '插件' },
+      { id: 'progress', label: '进度' },
+    ]
+
+    function chipMatches(a, filter, hideChat) {
+      if (hideChat && (a.kind === 'message' || a.kind === 'prompt')) return false
+      if (filter === 'all') return true
+      if (filter === 'plugin') return a.kind === 'plugin' || a.kind === 'memory'
+      return a.kind === filter
+    }
+
+    /** 展开区的一段单行键值字段。 */
+    function detailField(label, value, mono) {
+      if (value === undefined || value === null || value === '') return null
+      return h('div', { style: { display: 'flex', gap: 8, marginBottom: 4, alignItems: 'flex-start' } },
+        h('span', { style: { flex: '0 0 62px', opacity: 0.55, fontSize: 11 } }, label),
+        h('span', {
+          style: {
+            flex: 1, minWidth: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all',
+            fontFamily: mono ? 'ui-monospace, monospace' : 'inherit', fontSize: 11,
+          },
+        }, String(value))
+      )
+    }
+
+    /** 活动时间线：可点击展开详情 + 类型过滤降噪。 */
     function ActivityRows({ activities }) {
+      const [filter, setFilter] = useState('all')
+      const [hideChat, setHideChat] = useState(true)
+      const [openSeq, setOpenSeq] = useState(null)
+
       const rows = useMemo(() => (activities || []).slice().reverse(), [activities])
-      const rowStyle = {
-        display: 'flex', gap: 8, padding: '6px 4px',
-        borderBottom: '1px solid rgba(127,135,150,.12)',
-      }
+      const visible = useMemo(
+        () => rows.filter((a) => chipMatches(a, filter, hideChat)),
+        [rows, filter, hideChat],
+      )
+
+      const chips = h('div', {
+        style: { display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 },
+      },
+        FILTER_CHIPS.map((c) => h('button', {
+          key: c.id, type: 'button',
+          onClick: () => setFilter(c.id),
+          style: {
+            padding: '2px 8px', borderRadius: 999, cursor: 'pointer', fontSize: 11,
+            border: '1px solid ' + (filter === c.id ? '#247bbf' : 'rgba(127,135,150,.3)'),
+            background: filter === c.id ? '#247bbf18' : 'transparent',
+            color: filter === c.id ? '#247bbf' : 'var(--dsh-text-secondary, #6b7684)',
+          },
+        }, c.label))
+      )
+
+      const chatToggle = h('label', {
+        style: {
+          display: 'inline-flex', alignItems: 'center', gap: 4,
+          fontSize: 11, opacity: 0.7, cursor: 'pointer', marginBottom: 8,
+        },
+      },
+        h('input', {
+          type: 'checkbox', checked: hideChat,
+          onChange: (e) => setHideChat(e.target.checked),
+        }),
+        '隐藏对话消息'
+      )
+
       if (rows.length === 0) {
-        return h('div', { style: { padding: '18px 6px', textAlign: 'center', opacity: 0.6 } },
-          '尚无活动记录。开始一轮对话后，这里会实时显示 Agent 的每一步操作。')
+        return h('div', null, chips,
+          h('div', { style: { padding: '18px 6px', textAlign: 'center', opacity: 0.6 } },
+            '尚无活动记录。开始一轮对话后，这里会实时显示 Agent 的每一步操作。'))
       }
-      return h('div', null, rows.map((a, i) =>
-        h('div', { key: a.seq != null ? a.seq : 'r' + i, style: rowStyle },
-          h('span', { style: { flex: '0 0 18px', textAlign: 'center', fontSize: 14 } },
-            KIND_ICON[a.kind] || KIND_ICON.tool),
-          h('div', { style: { flex: 1, minWidth: 0 } },
-            h('div', { style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
-              a.label || a.type),
-            a.detail
-              ? h('div', { style: { opacity: 0.7, fontSize: 11, marginTop: 2, fontFamily: 'ui-monospace, monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, a.detail)
-              : null
-          ),
-          h('div', { style: { flex: '0 0 auto', textAlign: 'right' } },
-            h('div', { style: { width: 7, height: 7, borderRadius: '50%', margin: '0 0 3px auto', background: STATUS_COLOR[a.status] || '#8b95a5' } }),
-            h('div', { style: { fontSize: 10, opacity: 0.5 } }, fmtTime(a.time))
-          )
-        )
-      ))
+
+      return h('div', null, chips, chatToggle,
+        visible.length === 0
+          ? h('div', { style: { padding: '14px 6px', textAlign: 'center', opacity: 0.6 } }, '当前筛选下没有活动')
+          : visible.map((a, i) => {
+            const key = a.seq != null ? a.seq : 'r' + i
+            const open = openSeq === key
+            const meta = Array.isArray(a.meta) ? a.meta : []
+            const hasDetail = meta.length > 0 || a.args || a.result || a.error
+            return h('div', {
+              key: key,
+              style: { borderBottom: '1px solid rgba(127,135,150,.12)' },
+            },
+              h('div', {
+                role: 'button', tabIndex: 0,
+                title: hasDetail ? '点击展开/收起详情' : undefined,
+                onClick: () => hasDetail && setOpenSeq(open ? null : key),
+                onKeyDown: (e) => {
+                  if (hasDetail && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault(); setOpenSeq(open ? null : key)
+                  }
+                },
+                style: {
+                  display: 'flex', gap: 8, padding: '6px 4px',
+                  cursor: hasDetail ? 'pointer' : 'default',
+                  background: open ? 'rgba(36,123,191,.06)' : 'transparent',
+                },
+              },
+                h('span', {
+                  style: {
+                    flex: '0 0 12px', textAlign: 'center', fontSize: 10,
+                    opacity: 0.6, paddingTop: 2,
+                  },
+                }, hasDetail ? (open ? '▾' : '▸') : ''),
+                h('span', { style: { flex: '0 0 18px', textAlign: 'center', fontSize: 14 } },
+                  KIND_ICON[a.kind] || KIND_ICON.tool),
+                h('div', { style: { flex: 1, minWidth: 0 } },
+                  h('div', {
+                    style: {
+                      fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    },
+                  }, a.label || a.type),
+                  a.detail
+                    ? h('div', {
+                      style: {
+                        opacity: 0.7, fontSize: 11, marginTop: 2,
+                        fontFamily: 'ui-monospace, monospace',
+                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                      },
+                    }, a.detail)
+                    : null
+                ),
+                h('div', { style: { flex: '0 0 auto', textAlign: 'right' } },
+                  h('div', {
+                    style: {
+                      width: 7, height: 7, borderRadius: '50%', margin: '0 0 3px auto',
+                      background: STATUS_COLOR[a.status] || '#8b95a5',
+                    },
+                  }),
+                  h('div', { style: { fontSize: 10, opacity: 0.5 } }, fmtTime(a.time))
+                )
+              ),
+              open
+                ? h('div', {
+                  style: {
+                    padding: '8px 8px 12px 30px',
+                    background: 'rgba(127,135,150,.05)',
+                    borderTop: '1px solid rgba(127,135,150,.08)',
+                  },
+                },
+                  detailField('类型', a.toolName || a.kind || a.type),
+                  detailField('轮次', (a.turn ? '第 ' + a.turn + ' 轮' : '') + (a.step ? ' · 步骤 ' + a.step : '')),
+                  meta.map((m) => detailField(m.k, m.v, true)),
+                  detailField('完整参数', a.args, true),
+                  detailField('执行结果', a.result, true),
+                  a.error ? detailField('错误', a.error, true) : null
+                )
+                : null
+            )
+          })
+      )
     }
 
     /** 右侧栏 tab 面板体：自己读投影，铺满 tab 内容区。 */
