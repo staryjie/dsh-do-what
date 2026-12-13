@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Agent Live Activity",
+    "description": "Show live what the Agent is doing below the composer: writing files, running commands, calling plugins/skills, completing steps, fixing bugs. Click to view the full activity timeline.",
+    "detail": "docs/DETAIL.md"
+  }
+}
